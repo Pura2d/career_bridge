@@ -1,29 +1,30 @@
 "use client"
 
-import { motion } from "motion/react"
-import { Check, Circle, Clock, ArrowRight, ChevronRight, CheckCircle2, Lock } from "lucide-react"
+import { useState } from "react"
+import { motion } from "framer-motion"
+import { Check, Lock, ChevronRight, CheckCircle2, Clock, ArrowRight } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import {
     Dialog,
     DialogContent,
     DialogDescription,
+    DialogFooter,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
-    DialogFooter,
 } from "@/components/ui/dialog"
-import { useState } from "react"
 
+/** 로드맵 단계 타입 — roadmap page / roadmap-gantt에서 사용 */
 export interface RoadmapStep {
     id: string
     title: string
     description: string
     status: "completed" | "in-progress" | "locked"
     date?: string
-    resources?: { title: string; url: string; type: "video" | "article" | "quiz" }[]
+    resources?: { title: string; url: string; type: "video" | "article" | "quiz"; content?: string }[]
     quizScore?: number
     /** 사용자 맞춤 구체적 실행 방안 */
     actionItems?: string[]
@@ -53,7 +54,7 @@ export function RoadmapTimeline({ steps }: RoadmapTimelineProps) {
                             initial={{ opacity: 0, x: -20 }}
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: index * 0.1 }}
-                            className="relative flex items-start gap-6 group"
+                            className="relative flex items-start gap-6 group rounded-xl p-2 -ml-2 transition-colors hover:bg-gray-50/50"
                         >
                             {/* Status Icon */}
                             <div

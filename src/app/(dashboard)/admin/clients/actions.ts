@@ -3,6 +3,15 @@
 import { createClient as createSupabaseClient, getEffectiveUserId } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
+/** 대시보드/상담에서 쓰인 placeholder 문구는 저장하지 않고 null로 처리 */
+function stripPlaceholderText(value: string | null | undefined): string | null {
+    if (value == null || typeof value !== 'string') return null
+    const v = value.trim()
+    if (v.startsWith('최신 상담 반영:')) return null
+    if (v.startsWith('분석된 보유 기술:')) return null
+    return v || null
+}
+
 export async function getClients(counselorId?: string | null) {
     const supabase = await createSupabaseClient()
     const userIdStr = await getEffectiveUserId(counselorId)
@@ -28,11 +37,6 @@ export async function getClients(counselorId?: string | null) {
     }
 
     if (!profiles || profiles.length === 0) {
-        console.log('⚠️ getClients: 내담자 데이터가 없습니다.', { 
-            userIdForQuery, 
-            counselorId, 
-            userIdStr,
-        })
         return []
     }
 
@@ -60,17 +64,6 @@ export async function getClients(counselorId?: string | null) {
     }
 
     const data = profiles
-
-    // [검증 로그] DB에서 가져온 첫 번째 데이터의 구조를 출력합니다.
-    if (data && data.length > 0) {
-        console.log('✅ getClients: 내담자 데이터 조회 성공', {
-            count: data.length,
-            first_id: data[0].profile_id,
-            first_user_id: data[0].user_id,
-            query_user_id: userIdForQuery,
-            roadmap_count: roadmapMap.size,
-        })
-    }
 
     // Map DB fields to UI with roadmap information
     return data.map((profile: any) => {
@@ -162,8 +155,6 @@ export async function createClientProfile(formData: FormData, counselorId?: stri
         }
     }
 
-    console.log('createClientProfile: 내담자 추가 시도', { userIdForPublicUsers, name, email })
-    
     const { data: newProfile, error } = await supabase
         .from('career_profiles')
         .insert([
@@ -176,8 +167,8 @@ export async function createClientProfile(formData: FormData, counselorId?: stri
                 education_level: educationLevel || null,
                 major: major || null,
                 work_experience_years: parseInt(workExperience) || 0,
-                career_orientation: careerOrientation || null,
-                skill_vector: skillVector || null,
+                career_orientation: stripPlaceholderText(careerOrientation) || null,
+                skill_vector: stripPlaceholderText(skillVector) || null,
                 recommended_careers: recommendedCareers || null,
                 target_company: targetCompany || null,
             }
@@ -190,15 +181,14 @@ export async function createClientProfile(formData: FormData, counselorId?: stri
         return { error: error.message }
     }
 
-    console.log('createClientProfile: 내담자 추가 성공', { profile_id: newProfile?.profile_id, user_id: newProfile?.user_id })
-
-    // Automatically create initial roadmap for the new client
+    // 로드맵은 백그라운드에서 생성 (등록은 즉시 응답)
     if (newProfile) {
         const { createInitialRoadmap } = await import('../../roadmap/actions')
-        await createInitialRoadmap(newProfile.profile_id, newProfile, counselorId)
+        createInitialRoadmap(newProfile.profile_id, newProfile, counselorId).catch((e) =>
+            console.error('[createClientProfile] 백그라운드 로드맵 생성 실패:', e)
+        )
     }
 
-    // 관련 페이지들 캐시 무효화
     revalidatePath('/admin/clients')
     revalidatePath('/dashboard')
     return { success: true }
@@ -281,8 +271,8 @@ export async function updateClientProfile(id: string, formData: FormData, counse
             education_level: educationLevel || null,
             major: major || null,
             work_experience_years: parseInt(workExperience) || 0,
-            career_orientation: careerOrientation || null,
-            skill_vector: skillVector || null,
+            career_orientation: stripPlaceholderText(careerOrientation) || null,
+            skill_vector: stripPlaceholderText(skillVector) || null,
             recommended_careers: recommendedCareers || null,
             target_company: targetCompany || null,
         })

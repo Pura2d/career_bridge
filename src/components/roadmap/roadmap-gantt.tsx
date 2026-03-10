@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import type { RoadmapStep } from "./timeline"
 import { Star, Send, CheckCircle2 } from "lucide-react"
 
-const QUARTERS = ["Q1", "Q2", "Q3", "Q4"] as const
+const QUARTERS = ["1분기", "2분기", "3분기", "4분기"] as const
 const QUARTER_COLORS = [
     "bg-red-100 border-red-200 text-red-900",
     "bg-orange-100 border-orange-200 text-orange-900",
@@ -25,16 +25,22 @@ const STEP_QUARTER_RANGE: [number, number][] = [
     [3, 4], // step 2: 장기
 ]
 
+/** 단기/중기/장기 사용자 체크에 따른 완료 상태 (체크 시에만 위 목표 달성율에 완료 표시) */
+export type StageCompletion = { short: boolean; mid: boolean; long: boolean }
+
 interface RoadmapGanttProps {
     steps: RoadmapStep[]
     year?: number
+    /** 단기/중기/장기 체크 시에만 해당 단계 완료로 표시 */
+    stageCompletion?: StageCompletion
 }
 
-export function RoadmapGantt({ steps, year = new Date().getFullYear() }: RoadmapGanttProps) {
-    const milestones: { label: string; quarter: number }[] = [
-        { label: "1단계 완료", quarter: 2 },
-        { label: "2단계 완료", quarter: 4 },
-        { label: "목표 달성", quarter: 4 },
+export function RoadmapGantt({ steps, year = new Date().getFullYear(), stageCompletion }: RoadmapGanttProps) {
+    const completed = stageCompletion ?? { short: false, mid: false, long: false }
+    const milestones: { label: string; quarter: number; done: boolean }[] = [
+        { label: "1단계 완료", quarter: 2, done: completed.short },
+        { label: "2단계 완료", quarter: 4, done: completed.mid },
+        { label: "목표 달성", quarter: 4, done: completed.long },
     ]
 
     return (
@@ -60,7 +66,7 @@ export function RoadmapGantt({ steps, year = new Date().getFullYear() }: Roadmap
                                 QUARTER_COLORS[i]
                             )}
                         >
-                            {q} {year}
+                            {year} {q}
                         </div>
                     ))}
                 </div>
@@ -68,7 +74,7 @@ export function RoadmapGantt({ steps, year = new Date().getFullYear() }: Roadmap
                 {/* Milestones row */}
                 <div className="grid grid-cols-[180px_1fr_1fr_1fr_1fr] border-b border-gray-200">
                     <div className="border-r border-gray-200 bg-gray-50/60 px-3 py-3">
-                        <p className="text-xs font-semibold text-gray-500">마일스톤</p>
+                        <p className="text-xs font-semibold text-gray-500">목표 달성율</p>
                         <p className="text-[10px] text-gray-400">주요 시점</p>
                     </div>
                     {[1, 2, 3, 4].map((q) => {
@@ -81,10 +87,13 @@ export function RoadmapGantt({ steps, year = new Date().getFullYear() }: Roadmap
                                 {items.map((m, i) => (
                                     <span
                                         key={i}
-                                        className="inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-[10px] font-medium text-gray-700 shadow-sm border border-gray-200"
+                                        className={cn(
+                                            "inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium shadow-sm border",
+                                            m.done ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-gray-50 border-gray-200 text-gray-500"
+                                        )}
                                         title={m.label}
                                     >
-                                        {q === 2 ? <CheckCircle2 className="h-3 w-3 text-emerald-600" /> : q === 4 ? <Star className="h-3 w-3 text-amber-500" /> : <Send className="h-3 w-3 text-sky-500" />}
+                                        {m.done ? <CheckCircle2 className="h-3 w-3 text-emerald-600" /> : q === 2 ? <CheckCircle2 className="h-3 w-3 text-gray-300" /> : q === 4 ? <Star className="h-3 w-3 text-gray-300" /> : <Send className="h-3 w-3 text-gray-300" />}
                                         {m.label}
                                     </span>
                                 ))}

@@ -128,10 +128,6 @@ export default function SignupPage() {
 
         try {
             const result = await signup(formData)
-            
-            console.log('Signup result (전체):', result)
-            console.log('Signup result.error:', result?.error)
-            console.log('Signup result.success:', result?.success)
 
             if (result?.error) {
                 console.error('Signup error (상세):', {
@@ -145,7 +141,6 @@ export default function SignupPage() {
 
             // 성공 시 로그인 페이지로 리다이렉트
             if (result?.success) {
-                console.log('Signup successful, redirecting to login page...')
                 setTimeout(() => {
                     window.location.href = '/login?signup=success'
                 }, 300)
@@ -174,15 +169,15 @@ export default function SignupPage() {
                     <CardDescription>새로운 계정을 생성하고 시작하세요</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <form action={handleSubmit} className="grid w-full items-center gap-4">
+                    <form action={handleSubmit} className="grid w-full items-center gap-4" autoComplete="off">
                         <div className="flex flex-col space-y-1.5">
-                            <Input id="name" name="name" placeholder="이름" required />
+                            <Input id="name" name="name" placeholder="이름" required autoComplete="off" />
                         </div>
                         <div className="flex flex-col space-y-1.5">
-                            <Input id="email" name="email" placeholder="이메일" type="email" required />
+                            <Input id="email" name="email" placeholder="이메일" type="email" required autoComplete="off" />
                         </div>
                         <div className="flex flex-col space-y-1.5">
-                            <Input id="password" name="password" type="password" placeholder="비밀번호" required />
+                            <Input id="password" name="password" type="password" placeholder="비밀번호" required autoComplete="new-password" />
                         </div>
 
                         {/* 정보보안 동의 */}

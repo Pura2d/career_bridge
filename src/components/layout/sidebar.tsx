@@ -2,19 +2,9 @@
 
 import Link from "next/link"
 import { usePathname, useSearchParams, useRouter } from "next/navigation"
-import { LayoutDashboard, Map, FileText, Calendar, Users, Settings, LogOut, MessageSquare, UserCog, Shield, Trash2 } from "lucide-react"
+import { LayoutDashboard, Map, Sparkles, Calendar, Users, Settings, MessageSquare, UserCog, Shield, LogOut } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useState } from "react"
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { deleteAccount } from "@/app/(auth)/actions"
+import { ClientOnly } from "@/components/client-only"
 import {
     Select,
     SelectContent,
@@ -39,17 +29,16 @@ const clientSpecificNavigation = [
     { name: "대시보드", href: "/dashboard", icon: LayoutDashboard },
     { name: "상담 관리", href: "/consultations", icon: MessageSquare },
     { name: "로드맵", href: "/roadmap", icon: Map },
-    { name: "자기소개서", href: "/cover-letter", icon: FileText },
+    { name: "AI자기소개서", href: "/cover-letter", icon: Sparkles },
 ]
 
-type AdminContext = { role: 'admin' | 'user' | null; counselors: { id: string; email: string | null }[] }
+type AdminContext = { role: 'admin' | 'user' | null; counselors: { id: string; email: string | null; name: string | null }[] }
 
 export function Sidebar({ adminContext }: { adminContext: AdminContext }) {
     const pathname = usePathname()
     const searchParams = useSearchParams()
     const router = useRouter()
-    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-    const [isDeleting, setIsDeleting] = useState(false)
+
     const clientId = searchParams.get('clientId')
     const counselorId = searchParams.get('counselorId')
     const isAdmin = adminContext?.role === 'admin'
@@ -73,9 +62,9 @@ export function Sidebar({ adminContext }: { adminContext: AdminContext }) {
     }
 
     return (
-        <div className="flex w-[280px] flex-col bg-white shadow-[4px_0_18px_rgba(148,163,184,0.16)]">
+        <div className="flex w-[280px] flex-col bg-white shadow-[4px_0_18px_rgba(148,163,184,0.16)] print:hidden">
             <div className="flex h-16 items-center px-4 border-b border-gray-100">
-                <Link href="/dashboard" className="flex items-center justify-center">
+                <Link href={getHref("/dashboard")} className="flex items-center justify-center">
                     <img src="/logo.png" alt="Career Bridge" className="h-12 w-auto object-contain mix-blend-multiply" />
                 </Link>
             </div>
@@ -85,19 +74,30 @@ export function Sidebar({ adminContext }: { adminContext: AdminContext }) {
                         <label className="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">
                             상담사 선택
                         </label>
-                        <Select value={counselorId || ''} onValueChange={onCounselorChange}>
-                            <SelectTrigger className="w-full bg-white">
-                                <UserCog className="mr-2 h-4 w-4 text-gray-500" />
-                                <SelectValue placeholder="상담사를 선택하세요" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {counselors.map((c) => (
-                                    <SelectItem key={c.id} value={c.id}>
-                                        {c.email || c.id.slice(0, 8)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <ClientOnly
+                            fallback={
+                                <div className="flex h-10 w-full items-center rounded-md border border-input bg-white px-3 py-2 text-sm">
+                                    <UserCog className="mr-2 h-4 w-4 text-gray-500" />
+                                    <span className="text-muted-foreground">상담사를 선택하세요</span>
+                                </div>
+                            }
+                        >
+                            <Select value={counselorId || ''} onValueChange={onCounselorChange}>
+                                <SelectTrigger className="w-full bg-white cursor-pointer">
+                                    <UserCog className="mr-2 h-4 w-4 text-gray-500" />
+                                    <SelectValue placeholder="상담사를 선택하세요" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {counselors.map((c) => (
+                                        <SelectItem key={c.id} value={c.id}>
+                                            {c.name?.trim()
+                                                ? `${c.name.trim()}${c.email?.trim() ? ` (${c.email.trim()})` : ''}`
+                                                : (c.email || c.id.slice(0, 8))}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </ClientOnly>
                         {!counselorId && (
                             <p className="px-3 mt-2 text-xs text-amber-600 bg-amber-50 p-2 rounded border border-amber-200">
                                 ⚠️ 상담사를 선택하면 해당 상담사의 내담자 목록이 표시됩니다.
@@ -132,7 +132,7 @@ export function Sidebar({ adminContext }: { adminContext: AdminContext }) {
                                                 "group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-colors",
                                                 isActive
                                                     ? "bg-purple-50 text-purple-900"
-                                                    : "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                                                    : "text-gray-700 hover:bg-purple-50 hover:text-purple-900"
                                             )}
                                         >
                                             <div
@@ -159,7 +159,10 @@ export function Sidebar({ adminContext }: { adminContext: AdminContext }) {
                             </h3>
                             <div className="space-y-1">
                                 {counselorNavigation.map((item) => {
-                                    const isActive = pathname === item.href
+                                    // 내담자 관리 메뉴는 하위 페이지(로드맵, 상담일지 등)에서도 활성화
+                                    const isClientManagement = item.href === '/dashboard'
+                                    const isRelatedPage = ['/consultations', '/roadmap', '/cover-letter'].some(path => pathname?.startsWith(path))
+                                    const isActive = pathname === item.href || (isClientManagement && isRelatedPage)
                                     const Icon = item.icon
                                     return (
                                         <Link
@@ -169,7 +172,7 @@ export function Sidebar({ adminContext }: { adminContext: AdminContext }) {
                                                 "group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-colors",
                                                 isActive
                                                     ? "bg-purple-50 text-purple-900"
-                                                    : "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                                                    : "text-gray-700 hover:bg-purple-50 hover:text-purple-900"
                                             )}
                                         >
                                             <div
@@ -241,67 +244,20 @@ export function Sidebar({ adminContext }: { adminContext: AdminContext }) {
                     </div>
                 </nav>
             </div>
-            <div className="p-4 bg-white/95 shadow-[0_-1px_0_rgba(148,163,184,0.16)] backdrop-blur-sm space-y-2">
+            <div className="p-4 bg-white/95 shadow-[0_-1px_0_rgba(148,163,184,0.16)] backdrop-blur-sm">
                 <button
                     onClick={async () => {
                         const { createClient } = await import('@/lib/supabase/client')
                         const supabase = createClient()
                         await supabase.auth.signOut()
-                        window.location.href = '/login'
+                        window.location.replace('/login')
                     }}
-                    className="w-full group flex items-center px-3 py-2.5 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-100 hover:text-gray-900"
+                    className="w-full group flex items-center justify-center px-3 py-3 text-sm font-semibold text-gray-900 rounded-lg border-2 border-gray-200 bg-gray-50 hover:bg-red-50 hover:border-red-200 hover:text-red-700 transition-colors"
                 >
-                    <LogOut className="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" />
+                    <LogOut className="mr-2 h-5 w-5" />
                     로그아웃
                 </button>
-                <button
-                    onClick={() => setIsDeleteDialogOpen(true)}
-                    className="w-full group flex items-center px-3 py-2.5 text-sm font-medium text-red-600 rounded-lg hover:bg-red-50 hover:text-red-700"
-                >
-                    <Trash2 className="mr-3 h-5 w-5 text-red-400 group-hover:text-red-500" />
-                    회원탈퇴
-                </button>
             </div>
-
-            {/* 회원탈퇴 확인 다이얼로그 */}
-            <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>회원탈퇴</DialogTitle>
-                        <DialogDescription>
-                            정말로 회원탈퇴를 하시겠습니까? 이 작업은 되돌릴 수 없으며, 모든 데이터가 삭제됩니다.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setIsDeleteDialogOpen(false)}
-                            disabled={isDeleting}
-                        >
-                            취소
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={async () => {
-                                setIsDeleting(true)
-                                const result = await deleteAccount()
-                                
-                                if (result.error) {
-                                    alert(`회원탈퇴 실패: ${result.error}`)
-                                    setIsDeleting(false)
-                                    setIsDeleteDialogOpen(false)
-                                } else {
-                                    // 성공 시 로그인 페이지로 이동
-                                    window.location.href = '/login'
-                                }
-                            }}
-                            disabled={isDeleting}
-                        >
-                            {isDeleting ? '처리 중...' : '회원탈퇴'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </div>
     )
 }
